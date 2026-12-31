@@ -18,9 +18,9 @@ import { AiStreamService } from './ai-stream.service';
   standalone: true,
   template: `
     <button (click)="ask()" [disabled]="stream.status() === 'streaming'">Generate</button>
-    <button (click)="stream.abort()" @if (stream.status() === 'streaming') {
-  <button (click)="stream.abort()">Stop</button>
-}>Stop</button>
+    @if (stream.status() === 'streaming') {
+      <button (click)="stream.abort()">Stop</button>
+    }
     <p>{{ stream.content() }}</p>
     <small>Status: {{ stream.status() }} | Words: {{ stream.tokenCount() }}</small>
   `
