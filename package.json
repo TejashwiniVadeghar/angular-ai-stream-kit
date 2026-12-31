@@ -1,0 +1,20 @@
+{
+  "name": "angular-ai-stream-kit",
+  "version": "1.0.0",
+  "description": "Zero-dependency Angular Signals and Fetch SSE service for streaming LLM responses.",
+  "main": "src/ai-stream.service.ts",
+  "keywords": [
+    "angular",
+    "typescript",
+    "signals",
+    "sse",
+    "llm",
+    "streaming",
+    "generative-ai"
+  ],
+  "author": "Tejashwini Vadeghar",
+  "license": "MIT",
+  "peerDependencies": {
+    "@angular/core": ">=17.0.0"
+  }
+}
