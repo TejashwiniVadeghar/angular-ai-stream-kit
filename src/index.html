@@ -316,3 +316,13 @@
     }
 
     generateBtn.addEventListener('click', () => {
+          clearBtn.addEventListener('click', () => {
+      abortStream();
+      content = '';
+      status = 'idle';
+      render();
+    });
+  </script>
+</body>
+</html>
+
