@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Angular AI Stream Kit — Live SSE Demo</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #111827;
+      --danger: #dc2626;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--accent);
+    }
+    p.subtitle {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin: 0 0 1.25rem;
+    }
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    button {
+      padding: 0.65rem 1.1rem;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-secondary { background: #f1f5f9; color: var(--text); }
+    .output-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      min-height: 150px;
+      line-height: 1.65;
+      font-size: 0.96rem;
+      white-space: pre-wrap;
+    }
+    .cursor {
+      display: inline-block;
+      width: 7px;
+      height: 1em;
+      background: var(--accent);
+      margin-left: 3px;
+      vertical-align: middle;
+      animation: blink 0.8s infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .status-bar {
+      margin-top: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .endpoint-toggle {
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .endpoint-fields {
+      display: none;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+      flex-wrap: wrap;
+    }
+    .endpoint-fields.open { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>⚡ Angular AI Stream Kit</h1>
+      <span class="badge">Live SSE & Signal Demo</span>
+    </header>
+    <p class="subtitle">
+      Interactive preview of <code>AiStreamService</code> — demonstrating Fetch ReadableStream SSE parsing, reactive token counting, and <code>AbortController</code> cancellation.
+    </p>
+
+    <div class="controls">
+      <input
+        id="promptInput"
+        type="text"
+        value="How do Angular Signals improve LLM token streaming?"
+        placeholder="Enter a prompt..."
+      />
+      <button id="generateBtn" class="btn-primary">Stream Demo</button>
+      <button id="stopBtn" class="btn-danger" style="display: none;">Stop</button>
+      <button id="clearBtn" class="btn-secondary">Clear</button>
+    </div>
+
+    <div id="output" class="output-box">Click "Stream Demo" to watch tokens render in real time...</div>
+
+    <div class="status-bar">
+      <span>Status: <strong id="statusText">idle</strong></span>
+      <span>Tokens: <strong id="tokenCount">0</strong></span>
+    </div>
+
+    <div class="endpoint-toggle">
+      <label>
+        <input type="checkbox" id="useCustomEndpoint" />
+        Connect to a real local/custom SSE endpoint (e.g., Ollama <code>http://localhost:11434/v1/chat/completions</code>)
+      </label>
+      <div id="endpointFields" class="endpoint-fields">
+        <input id="endpointUrl" type="text" value="http://localhost:11434/v1/chat/completions" placeholder="SSE Endpoint URL" />
+        <input id="modelName" type="text" value="llama3" placeholder="Model name" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let abortController = null;
+    let mockTimer = null;
+    let content = '';
+    let status = 'idle';
+
+    const promptInput = document.getElementById('promptInput');
+    const generateBtn = document.getElementById('generateBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const outputEl = document.getElementById('output');
+    const statusTextEl = document.getElementById('statusText');
+    const tokenCountEl = document.getElementById('tokenCount');
+    const useCustomCheckbox = document.getElementById('useCustomEndpoint');
+    const endpointFields = document.getElementById('endpointFields');
+    const endpointUrlInput = document.getElementById('endpointUrl');
+    const modelNameInput = document.getElementById('modelName');
+
+    useCustomCheckbox.addEventListener('change', () => {
+      endpointFields.classList.toggle('open', useCustomCheckbox.checked);
+      generateBtn.textContent = useCustomCheckbox.checked ? 'Stream Endpoint' : 'Stream Demo';
+    });
+
+    function render() {
+      const tokens = content.trim() ? content.trim().split(/\s+/).length : 0;
+      tokenCountEl.textContent = tokens;
+      statusTextEl.textContent = status;
+
+      if (!content && status === 'idle') {
+        outputEl.textContent = 'Click "Stream Demo" to watch tokens render in real time...';
+      } else {
+        outputEl.textContent = content;
+        if (status === 'streaming') {
+          const cursor = document.createElement('span');
+          cursor.className = 'cursor';
+          outputEl.appendChild(cursor);
+        }
+      }
+
+      generateBtn.disabled = status === 'streaming';
+      stopBtn.style.display = status === 'streaming' ? 'inline-block' : 'none';
+    }
+
+    function abortStream() {
+      if (abortController) {
+        abortController.abort();
+        abortController = null;
+      }
+      if (mockTimer) {
+        clearInterval(mockTimer);
+        mockTimer = null;
+      }
+      if (status === 'streaming') {
+        status = 'aborted';
+        render();
+      }
+    }
+
+    function runMockStream(prompt) {
+      abortStream();
+      content = '';
+      status = 'streaming';
+      render();
+
+      const sample = `Prompt: "${prompt}"\n\nAngular Signals provide fine-grained reactivity without manual RxJS subscription cleanup. As each Server-Sent Event (SSE) chunk arrives from the Fetch ReadableStream, updating a writable signal triggers surgical DOM updates—keeping the UI smooth even at high token speeds.\n\nIf you click "Stop" mid-generation, AbortController immediately terminates the network reader and updates the stream status cleanly.`;
+      const words = sample.split(' ');
+      let index = 0;
+
+      mockTimer = setInterval(() => {
+        if (index < words.length) {
+          content += (index === 0 ? '' : ' ') + words[index];
+          index++;
+          render();
+        } else {
+          clearInterval(mockTimer);
+          mockTimer = null;
+          status = 'completed';
+          render();
+        }
+      }, 50);
+    }
+
+    async function runEndpointStream(prompt) {
+      abortStream();
+      content = '';
+      status = 'streaming';
+      render();
+
+      abortController = new AbortController();
+
+      try {
+        const res = await fetch(endpointUrlInput.value.trim(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream' },
+          body: JSON.stringify({
+            model: modelNameInput.value.trim() || 'llama3',
+            stream: true,
+            messages: [{ role: 'user', content: prompt }]
+          }),
+          signal: abortController.signal
+        });
+
+        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const data = trimmed.slice(5).trim();
+            if (data === '[DONE]') {
+              status = 'completed';
+              render();
+              return;
+            }
+            try {
+              const parsed = JSON.parse(data);
+              const delta = parsed?.choices?.[0]?.delta?.content ?? parsed?.text ?? '';
+              if (delta) {
+                content += delta;
+                render();
+              }
+            } catch {
+              content += data;
+              render();
+            }
+          }
+        }
+        if (status === 'streaming') {
+          status = 'completed';
+          render();
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          status = 'aborted';
+        } else {
+          status = 'error';
+          content = `Stream Error: ${err.message} (Verify your local endpoint is running and CORS is enabled).`;
+        }
+        render();
+      }
+    }
+
+    generateBtn.addEventListener('click', () => {
