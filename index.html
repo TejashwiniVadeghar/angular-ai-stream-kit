@@ -315,6 +315,17 @@
       }
     }
 
+    generateBtn.addEventListener('click', () => {
+      const prompt = promptInput.value.trim() || 'Explain Generative UI in two sentences.';
+      if (useCustomCheckbox.checked) {
+        runEndpointStream(prompt);
+      } else {
+        runMockStream(prompt);
+      }
+    });
+
+    stopBtn.addEventListener('click', abortStream);
+
     clearBtn.addEventListener('click', () => {
       abortStream();
       content = '';
@@ -324,4 +335,5 @@
   </script>
 </body>
 </html>
+
 
